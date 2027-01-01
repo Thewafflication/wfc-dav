@@ -47,9 +47,11 @@ tests and for tunnels. Elsewhere the client refuses the address before it
 connects.
 
 **The password goes to one host.** Redirects are followed by the client, not
-by WinHTTP. They never lead from `https` to `http`. To another host outside the
-domain of the first one they lead only after the program has asked the user
-and called `TrustHost`; the same holds for a server that DNS names
+by WinHTTP. They never lead from `https` to `http`. They lead to the
+same host or one below it (`example.com` to `dav.example.com`). To any other
+host they lead only after the program has asked the user and called
+`TrustHost`, even inside one domain: `a.co.uk` and `b.co.uk` are strangers,
+and a name does not tell. The same holds for a server that DNS names
 (RFC 6764, section 8).
 
 **DPAPI for passwords.** `ProtectSecret` gives text that only the same Windows

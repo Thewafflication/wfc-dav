@@ -6,6 +6,7 @@ Module=WfcDavXml; ..\..\WfcDavXml.bas
 Module=WfcDavLines; ..\..\WfcDavLines.bas
 Module=WfcDavMerge; ..\..\WfcDavMerge.bas
 Module=WfcDavWindows; ..\..\WfcDavWindows.bas
+Class=FakeTransport; FakeTransport.cls
 Class=WfcDavBuffer; ..\..\WfcDavBuffer.cls
 Class=WfcDavClient; ..\..\WfcDavClient.cls
 Class=WfcDavCollection; ..\..\WfcDavCollection.cls

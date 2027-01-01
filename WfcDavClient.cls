@@ -75,21 +75,16 @@ Public Property Get TrustedHosts() As String
 End Property
 
 Public Function IsTrusted(ByVal host As String) As Boolean
-    Dim one As Variant, parent As String
+    Dim one As Variant
     For Each one In trusted
         If host = one Then IsTrusted = True: Exit Function
         If Not one Like "*[!0-9.]*" Or Left$(one, 1) = "[" Then
             ' (a number: only the same one)
         ElseIf Right$(host, Len(one) + 1) = "." & one Then
+            ' (Only hosts below it: nobody can tell from the name whether
+            ' a.co.uk and b.co.uk belong to the same people.)
             IsTrusted = True
             Exit Function
-        Else
-            ' contacts.example.com and p7.example.com belong together,
-            ' example.com and other.com do not.
-            parent = Mid$(one, InStr(one, ".") + 1)
-            If InStr(one, ".") > 0 And InStr(parent, ".") > 0 Then
-                If host = parent Or Right$(host, Len(parent) + 1) = "." & parent Then IsTrusted = True: Exit Function
-            End If
         End If
     Next
 End Function
@@ -484,6 +479,11 @@ Public Function CreateCollection(ByVal home As String, ByVal name As String) As 
     kind = IIf(serviceName = "carddav", "addressbook", "calendar")
     Set answer = Send("MKCOL", address, XmlHead("D:mkcol") & "<D:set><D:prop><D:resourcetype><D:collection/><C:" & _
         kind & "/></D:resourcetype><D:displayname>" & XmlEscape(name) & "</D:displayname></D:prop></D:set></D:mkcol>")
+    If kind = "calendar" And (answer.Status = 403 Or answer.Status = 405 Or answer.Status = 415 Or answer.Status = 501) Then
+        ' (Servers from before RFC 5689 know only the method of RFC 4791.)
+        Set answer = Send("MKCALENDAR", address, XmlHead("C:mkcalendar") & "<D:set><D:prop><D:displayname>" & _
+            XmlEscape(name) & "</D:displayname></D:prop></D:set></C:mkcalendar>")
+    End If
     If answer.Succeeded Then CreateCollection = address
 End Function
 

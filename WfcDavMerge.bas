@@ -106,9 +106,15 @@ Private Function MergeLines(ByVal base As Collection, ByVal mine As Collection, 
     If SameLines(mine, theirs) Or SameLines(mine, base) Then Set MergeLines = theirs: Exit Function
     If SameLines(theirs, base) Then Set MergeLines = mine: Exit Function
     If stamp Then
-        ' (The later one. Both are times or counts of the same length.)
+        ' (The later one: times are of the same length, SEQUENCE is a number.)
         Set MergeLines = theirs
-        If mine.Count > 0 And theirs.Count > 0 Then If mine(1).Value > theirs(1).Value Then Set MergeLines = mine
+        If mine.Count > 0 And theirs.Count > 0 Then
+            If mine(1).LineName = "SEQUENCE" Then
+                If Val(mine(1).Value) > Val(theirs(1).Value) Then Set MergeLines = mine
+            ElseIf mine(1).Value > theirs(1).Value Then
+                Set MergeLines = mine
+            End If
+        End If
         Exit Function
     End If
     If single_ Then Exit Function

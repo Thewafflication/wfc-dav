@@ -13,6 +13,7 @@ Sub Main()
     TestMerge
     TestWindows
     TestTrust
+    TestRequests
     Report
 End Sub
 
@@ -143,8 +144,8 @@ Private Sub TestLines()
     Set card = all(1)
     Set one = card.First("TEL")
     Check "group", one.Group & "|" & one.LineName, "item1|TEL"
-    Check "types", one.ParameterValues("TYPE").Count & one.ParameterValues("type")(1) & one.ParameterValues("type")(3), "3home,xvoice"
-    Check "has value", one.HasValue("TYPE", "WORK") & one.HasValue("TYPE", "home"), "TrueFalse"
+    Check "types", one.ParameterValues("TYPE").Count & one.ParameterValues("type")(1) & one.ParameterValues("type")(3), "4homework"
+    Check "has value", one.HasValue("TYPE", "WORK") & one.HasValue("TYPE", "home"), "TrueTrue"
     Check "RFC 6868", one.Parameter("x-q"), "a""b" & vbCrLf & "c^d^e"
     Check "value with a colon", one.Value, "tel:+1;ext=5"
     Check "unescape", card.TextOf("NOTE"), "one, two;" & vbCrLf & "three\n four\x"
@@ -250,6 +251,7 @@ End Function
 Private Sub TestMerge()
     Check "only ours", Merged("FN:a TEL:1", "FN:b TEL:1", "FN:a TEL:1"), "FN:b TEL:1"
     Check "different properties", Merged("FN:a TEL:1", "FN:b TEL:1", "FN:a TEL:1 NOTE:n"), "FN:b TEL:1 NOTE:n"
+    Check "the higher number", Merged("FN:a SEQUENCE:8", "FN:b SEQUENCE:9", "FN:a TEL:1 SEQUENCE:10"), "FN:b TEL:1 SEQUENCE:10"
     Check "both added", Merged("FN:a", "FN:a TEL:1", "FN:a TEL:2"), "FN:a TEL:2 TEL:1"
     Check "one changed, one added", Merged("FN:a TEL:1", "FN:a TEL:3", "FN:a TEL:1 TEL:2"), "FN:a TEL:2 TEL:3"
     Check "two lines, each changed one", Merged("FN:a TEL:1 TEL:2", "FN:a TEL:1 TEL:4", "FN:a TEL:3 TEL:2"), "FN:a TEL:3 TEL:4"
@@ -306,7 +308,7 @@ End Sub
 Private Sub TestTrust()
     Dim client As WfcDavClient, one As Variant, parts() As String
     For Each one In Array("example.com dav.example.com True", "example.com example.com True", "example.com evil.com False", _
-            "example.com notexample.com False", "contacts.icloud.com p34-contacts.icloud.com True", "dav.example.com example.com True", _
+            "example.com notexample.com False", "contacts.icloud.com p34-contacts.icloud.com False", "dav.example.com example.com False", "example.co.uk evil.co.uk False", "me.github.io you.github.io False", _
             "a.com b.com False", "127.0.0.1 127.0.0.2 False", "10.0.0.1 1.10.0.0.1 False", "localhost evil.localhost True")
         parts = Split(one, " ")
         Set client = New WfcDavClient
@@ -315,4 +317,32 @@ Private Sub TestTrust()
     Next
     Set client = New WfcDavClient
     Check "no plain http", client.Discover("http://dav.example.com/") Or InStr(client.Problem, "without encryption") = 0, False
+End Sub
+
+Private Sub TestRequests()
+    Dim client As New WfcDavClient, fake As New FakeTransport, address As String
+    Set client.Transport = fake
+    client.UserName = "eva"
+    client.Password = "x"
+    client.TrustHost "example.co.uk"
+    fake.Answers = "401 301 207"
+    fake.Location = "https://evil.co.uk/"
+    client.Send "PROPFIND", "https://example.co.uk/", ""
+    Check "the password stays here", fake.Asked, "PROPFIND example.co.uk PROPFIND example.co.uk+password"
+    Check "the user is asked", client.AskForHost, "evil.co.uk"
+    fake.Asked = ""
+    fake.Answers = "301 207"
+    fake.Location = "https://dav.example.co.uk/"
+    client.Send "PROPFIND", "https://example.co.uk/", ""
+    Check "a host below", fake.Asked, "PROPFIND example.co.uk+password PROPFIND dav.example.co.uk+password"
+    client.Service = "caldav"
+    fake.Asked = ""
+    fake.Answers = "405 201"
+    address = client.CreateCollection("https://example.co.uk/c/", "A & b")
+    Check "a calendar on an old server", fake.Asked, "MKCOL example.co.uk+password MKCALENDAR example.co.uk+password"
+    Check "its address", address Like "https://example.co.uk/c/*/", True
+    client.Service = "carddav"
+    fake.Asked = ""
+    fake.Answers = "405 201"
+    Check "no such way for contacts", client.CreateCollection("https://example.co.uk/c/", "A"), ""
 End Sub

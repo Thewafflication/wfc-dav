@@ -126,7 +126,8 @@ Public Function ParameterValues(ByVal name As String) As Collection
     Dim values As New Collection, i As Long
     If Not parsed Then Parse
     For i = 0 To paramCount - 1
-        If paramNames(i) = UCase$(name) Then AddParts paramTexts(i), values
+        ' (TYPE="work,fax" are two values all the same: RFC 6350, 5.6.)
+        If paramNames(i) = UCase$(name) Then AddParts IIf(paramNames(i) = "TYPE", Replace(paramTexts(i), """", ""), paramTexts(i)), values
     Next
     Set ParameterValues = values
 End Function
