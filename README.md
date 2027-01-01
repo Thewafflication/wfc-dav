@@ -91,7 +91,7 @@ Checked at rfc-editor.org in December 2026.
 | --- | --- |
 | RFC 4918 WebDAV | PROPFIND, multistatus, ETags, conditional PUT and DELETE. No locks, COPY, MOVE or PROPPATCH |
 | RFC 6352 CardDAV | Home sets, multiget, supported versions. No server-side search |
-| RFC 4791 CalDAV | Home sets, multiget, component sets. Not tested with a server yet, no calendar-query |
+| RFC 4791 CalDAV | Home sets, multiget, component sets. Tested with Radicale 3.9.4 through the calendar suite; no calendar-query; making a calendar is not tested with a server |
 | RFC 6578 sync-collection | Yes, with lists cut short (507) and forgotten tokens; level 1 |
 | RFC 6764 discovery | SRV, TXT, `.well-known`. Not checked: SRV names in certificates; a host outside the domain is asked about instead |
 | RFC 5397 | `current-user-principal` |
