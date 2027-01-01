@@ -14,6 +14,7 @@ its own:
     race      somebody else changes a card just before the first PUT to it
     limited   takes no card of more than 2000 bytes, and none that says REFUSE
     digest    signs in with Digest instead of Basic
+    old       takes only vCard 3.0
     oauth     offers only Bearer
     weak      the ETags have W/ in front
 
@@ -148,7 +149,8 @@ class Handler(BaseHTTPRequestHandler):
                 out += (f"<d:response><d:href>{root}books/{name}/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/>"
                         f"<card:addressbook/></d:resourcetype><d:displayname>My {name} &amp; co</d:displayname>"
                         '<card:supported-address-data><card:address-data-type content-type="text/vcard" version="3.0"/>'
-                        '<card:address-data-type content-type="text/vcard" version="4.0"/></card:supported-address-data>'
+                        + ("" if mode.name == "old" else '<card:address-data-type content-type="text/vcard" version="4.0"/>') +
+                        "</card:supported-address-data>"
                         f"</d:prop>{ok}")
             return self.answer(207, out + "</d:multistatus>")
         book, name = self.find(mode, parts)
@@ -233,7 +235,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(412)
         if mode.name == "limited" and (len(body) > 2000 or b"REFUSE" in body):
             return self.answer(413 if len(body) > 2000 else 403)
-        if b"UID:" not in body:
+        if b"UID:" not in body or mode.name == "old" and b"VERSION:3.0" not in body:
             return self.answer(403, '<d:error xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:carddav"><c:valid-address-data/></d:error>')
         uid = re.search(rb"\nUID:(.*?)\r?\n", body).group(1)
         for other, (_, data) in book.cards.items():
