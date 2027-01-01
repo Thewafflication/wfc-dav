@@ -1,0 +1,31 @@
+# The tests need WFC: the released one is installed from its package.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows x64
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get WFC
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo Thewafflication/wfc --pattern 'wfc-x64-*.zip' --dir wfc-release
+          Expand-Archive (Get-ChildItem wfc-release/*.zip | Select-Object -First 1) wfc-program
+          $wfc = Get-ChildItem wfc-program -Recurse -Filter wfc.exe | Select-Object -First 1
+          $wfc.DirectoryName >> $env:GITHUB_PATH
+      - name: Test
+        shell: pwsh
+        run: ./tests/Run-Tests.ps1
