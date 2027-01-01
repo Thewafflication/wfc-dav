@@ -31,8 +31,6 @@ Private Declare Function SHCreateDirectoryExW Lib "shell32" ( _
     ByVal window As Long, path As Byte, security As Byte) As Long
 Private Declare Sub CopyMemory Lib "kernel32" Alias "RtlMoveMemory" ( _
     target As Byte, source As Byte, ByVal size As Long)
-Private Declare Sub CopyToDouble Lib "kernel32" Alias "RtlMoveMemory" ( _
-    target As Double, source As Byte, ByVal size As Long)
 Private Declare Function BCryptGenRandom Lib "bcrypt" ( _
     ByVal algorithm As Long, result As Byte, ByVal size As Long, ByVal flags As Long) As Long
 Private Declare Function CryptProtectData Lib "crypt32" ( _
@@ -45,12 +43,9 @@ Private Declare Function CryptEncodeObject Lib "crypt32" ( _
     ByVal encoding As Long, ByVal kind As Long, source As Byte, result As Byte, size As Long) As Long
 Private Declare Function RtlCreateUnicodeString Lib "ntdll" (target As Byte, source As Byte) As Long
 Private Declare Sub RtlFreeUnicodeString Lib "ntdll" (target As Byte)
-Private Declare Function WriteThere64 Lib "kernel32" Alias "WideCharToMultiByte" ( _
-    ByVal page As Long, ByVal flags As Long, source As Byte, ByVal letters As Long, _
-    ByVal target As Double, ByVal room As Long, ByVal default As Long, ByVal used As Long) As Long
-Private Declare Function WriteThere32 Lib "kernel32" Alias "WideCharToMultiByte" ( _
-    ByVal page As Long, ByVal flags As Long, source As Byte, ByVal letters As Long, _
-    ByVal target As Long, ByVal room As Long, ByVal default As Long, ByVal used As Long) As Long
+Private Declare Sub RtlEraseUnicodeString Lib "ntdll" (target As Byte)
+Private Declare Function InitPropVariantFromBuffer Lib "propsys" (source As Byte, ByVal size As Long, result As Byte) As Long
+Private Declare Function PropVariantClear Lib "ole32" (target As Byte) As Long
 Private Declare Function DnsQuery_W Lib "dnsapi" ( _
     name As Byte, ByVal kind As Long, ByVal options As Long, ByVal extra As Long, _
     results As Byte, ByVal reserved As Long) As Long
@@ -272,25 +267,21 @@ End Function
 
 ' The secret again; "" when it was protected by somebody else or is damaged.
 Public Function UnprotectSecret(ByVal text As String) As String
-    Dim source(0 To 15) As Byte, result(0 To 15) As Byte, bytes() As Byte, size As Long, room() As Byte
+    Dim source(0 To 15) As Byte, result(0 To 15) As Byte, bytes() As Byte, size As Long, kept(0 To 31) As Byte
     If text = "" Then Exit Function
     If Not Base64Bytes(text, bytes, size) Then Exit Function
     If size < 16 Or size > 20000 Then Exit Function
-    ' (A text of this size makes Windows give the memory; then the bytes go in.)
-    room = Wide(String$(size \ 2 + 1, "x"))
-    If (RtlCreateUnicodeString(source(0), room(0)) And 255) = 0 Then Exit Function
-    WritePointed source, bytes, size
-    source(0) = size And 255
-    source(1) = size \ 256
-    source(2) = 0
-    source(3) = 0
+    ' (Windows copies the bytes into memory of its own. The result is a kind, 8
+    ' bytes long, and behind it the DATA_BLOB.)
+    If InitPropVariantFromBuffer(bytes(0), size, kept(0)) < 0 Then Exit Function
+    CopyMemory source(0), kept(8), 16
     If CryptUnprotectData(source(0), 0, 0, 0, 0, 1, result(0)) <> 0 Then
         size = LongAt(result, 0)
         bytes = PointedBytes(result, size)
         If size > 0 Then UnprotectSecret = bytes
         WipePointed result, size
     End If
-    RtlFreeUnicodeString source(0)
+    PropVariantClear kept(0)
 End Function
 
 ' The `size` bytes that the pointer in a DATA_BLOB points to.
@@ -310,26 +301,16 @@ Private Function PointedBytes(blob() As Byte, size As Long) As Byte()
     End If
 End Function
 
-Private Sub WritePointed(blob() As Byte, bytes() As Byte, ByVal size As Long)
-    Dim wideBytes() As Byte, i As Long, there As Double
-    ReDim wideBytes(0 To size * 2 - 1)
-    For i = 0 To size - 1
-        wideBytes(i * 2) = bytes(i)
-    Next
-    ' (28591, ISO 8859-1: each letter below 256 is the byte with its number.)
-    If PointerSize() = 8 Then
-        CopyToDouble there, blob(8), 8
-        WriteThere64 28591, 0, wideBytes(0), size, there, size, 0, 0
-    Else
-        WriteThere32 28591, 0, wideBytes(0), size, LongAt(blob, 4), size, 0, 0
-    End If
-End Sub
-
+' Overwrites with zeros the memory that a DATA_BLOB points to. (As a
+' UNICODE_STRING it has its size in the third and fourth byte.)
 Private Sub WipePointed(blob() As Byte, ByVal size As Long)
-    Dim nothing_() As Byte
-    If size <= 0 Then Exit Sub
-    ReDim nothing_(0 To size - 1)
-    WritePointed blob, nothing_, size
+    Dim one(0 To 15) As Byte
+    If size <= 0 Or size > 65535 Then Exit Sub
+    CopyMemory one(0), blob(0), 16
+    PutLong one, 0, 0
+    one(0) = size And 255: one(1) = size \ 256
+    one(2) = one(0): one(3) = one(1)
+    RtlEraseUnicodeString one(0)
 End Sub
 
 Private Sub PutLong(bytes() As Byte, ByVal at As Long, ByVal value As Long)

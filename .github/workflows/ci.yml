@@ -12,9 +12,16 @@ permissions:
 
 jobs:
   windows:
-    name: Windows x64
-    runs-on: windows-2022
+    name: Windows ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, runner: windows-2022 }
+          - { arch: x86, runner: windows-2022 }
+          - { arch: arm64, runner: windows-11-arm }
     steps:
       - uses: actions/checkout@v4
       - name: Get WFC
@@ -22,7 +29,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download --repo Thewafflication/wfc --pattern 'wfc-x64-*.zip' --dir wfc-release
+          gh release download --repo Thewafflication/wfc --pattern 'wfc-${{ matrix.arch }}-*.zip' --dir wfc-release
           Expand-Archive (Get-ChildItem wfc-release/*.zip | Select-Object -First 1) wfc-program
           $wfc = Get-ChildItem wfc-program -Recurse -Filter wfc.exe | Select-Object -First 1
           $wfc.DirectoryName >> $env:GITHUB_PATH

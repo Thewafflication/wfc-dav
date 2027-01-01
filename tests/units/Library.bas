@@ -282,6 +282,7 @@ Private Sub TestWindows()
     text = ProtectSecret(secret)
     Check "secret is hidden", text <> "" And InStr(text, "pass") = 0, True
     Check "secret comes back", UnprotectSecret(text) = secret, True
+    Check "long secret comes back", UnprotectSecret(ProtectSecret(String$(1999, "x") & "y")) = String$(1999, "x") & "y", True
     Check "damaged secret", UnprotectSecret(Left$(text, 40) & "AAAA" & Mid$(text, 45)), ""
     Check "no secret", UnprotectSecret("nonsense!"), ""
     folder = Environ$("TEMP") & "\wfc-dav-" & Left$(NewUuid(), 8)
