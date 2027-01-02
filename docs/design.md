@@ -92,3 +92,12 @@ and theirs. When only one side touched a property, that side wins. When both
 did, lines that were added on both sides stay all; only if both replaced the
 same line, or both gave one value to a property that has just one, it is a
 conflict.
+
+## Releases
+
+Raise `VERSION`, write `docs/releases/<version>.md`, and push a tag with the
+version. The workflow Release tests the library on x86, x64 and ARM64, packs and
+signs one package for all of them, installs it on clean machines and compiles a
+program with the installed files, publishes with `index.json` and `SHA256SUMS`,
+and does the same once more from the public address. Started by hand it
+publishes nothing. The public key is in `release_keys`.

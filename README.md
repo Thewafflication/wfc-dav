@@ -23,7 +23,24 @@ It is the common part of a contacts program (CardDAV) and a calendar program
 | `WfcDavText.bas`, `WfcDavBuffer.cls` | UTF-8, Base64, web addresses |
 | `WfcDavWindows.bas` | Files with any letters in their names, protected passwords, DNS |
 
-Add all of them. [docs/design.md](docs/design.md) has the reasons and the rules
+Add all of them. Take this repository as a submodule, or install the files with
+[WPM](https://github.com/Thewafflication/wpm); each release is a signed WPM
+repository:
+
+```powershell
+curl.exe -LO https://github.com/Thewafflication/wfc-dav/releases/latest/download/wfc-release.public
+wpm trust add wfc-release.public
+wpm repo add https://github.com/Thewafflication/wfc-dav/releases/latest/download
+wpm update
+wpm install wfc-dav
+```
+
+They are in `lib\wfcdav\<version>` of WFC then (`%WFC_HOME%`, else
+`%ProgramFiles%\WFC`), or in `%LOCALAPPDATA%\Programs\WFC` if you may not write
+there; WPM says which. A newer version gets a folder beside it, so your project
+keeps the one it names until you change it.
+
+[docs/design.md](docs/design.md) has the reasons and the rules
 for conflicts.
 
 ## Find the collections of a user
